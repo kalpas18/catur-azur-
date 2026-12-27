@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tic-Tac-Toe — AzurGame Center</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --x-col: #38bdf8;
+      --o-col: #fb7185;
+      --win: #22c55e;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    html, body {
+      margin: 0; padding: 0; min-height: 100dvh;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex; justify-content: center;
+    }
+
+    .app {
+      width: 100%; max-width: 440px;
+      padding: 12px 14px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+
+    .icon-btn {
+      background: var(--surface); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      width: 36px; height: 36px; display: grid; place-items: center;
+      font-size: 16px; cursor: pointer; text-decoration: none;
+    }
+    .icon-btn:active { transform: scale(0.93); }
+
+    .mode-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+
+    .mode-btn {
+      background: var(--surface); color: var(--muted);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      padding: 8px 4px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active {
+      background: rgba(56,189,248,0.16); color: #38bdf8;
+      border-color: rgba(56,189,248,0.5);
+    }
+
+    .scoreboard {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+
+    .sb-card {
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 9px; text-align: center;
+    }
+    .sb-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .sb-val { font-size: 21px; font-weight: 800; margin-top: 2px; }
+    .sb-val.x { color: var(--x-col); }
+    .sb-val.o { color: var(--o-col); }
+
+    .status-banner {
+      background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 10px 12px; text-align: center;
+      font-size: 14px; font-weight: 700;
+    }
+
+    .board {
+      width: 100%; aspect-ratio: 1 / 1;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 10px;
+      background: #111b2e; padding: 12px;
+      border: 2px solid rgba(255,255,255,0.08); border-radius: 18px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.4);
+    }
+
+    .cell {
+      background: var(--surface);
+      border: 2px solid rgba(255,255,255,0.07);
+      border-radius: 14px;
+      display: grid; place-items: center;
+      font-size: 52px; font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.2s ease;
+    }
+    .cell:active { transform: scale(0.95); }
+    .cell.x { color: var(--x-col); text-shadow: 0 0 18px rgba(56,189,248,0.45); }
+    .cell.o { color: var(--o-col); text-shadow: 0 0 18px rgba(251,113,133,0.45); }
+    .cell.win {
+      background: rgba(34,197,94,0.18);
+      border-color: rgba(34,197,94,0.7);
+      animation: winPop 0.25s ease;
+    }
+
+    @keyframes winPop {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .btn {
+      background: var(--surface); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.09); border-radius: 12px;
+      padding: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn.primary {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #082f49; border: none; font-weight: 800;
+    }
+    .btn:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <a href="./index.html" class="icon-btn" title="Lobi">🏠</a>
+        <span>❌⭕ Tic-Tac-Toe</span>
+      </div>
+      <button id="btnSound" class="icon-btn" title="Suara">🔊</button>
+    </header>
+
+    <section class="mode-row" id="modeRow">
+      <button class="mode-btn" data-mode="easy">🟢 Easy</button>
+      <button class="mode-btn active" data-mode="medium">🟡 Med</button>
+      <button class="mode-btn" data-mode="hard">🔴 Pro</button>
+      <button class="mode-btn" data-mode="2p">👥 2P</button>
+    </section>
+
+    <section class="scoreboard">
+      <div class="sb-card">
+        <div class="sb-lbl" id="lblX">Kamu (X)</div>
+        <div class="sb-val x" id="scX">0</div>
+      </div>
+      <div class="sb-card">
+        <div class="sb-lbl">Seri</div>
+        <div class="sb-val" id="scD">0</div>
+      </div>
+      <div class="sb-card">
+        <div class="sb-lbl" id="lblO">Bot (O)</div>
+        <div class="sb-val o" id="scO">0</div>
+      </div>
+    </section>
+
+    <div id="statusBanner" class="status-banner">👉 Giliran kamu (X)</div>
+
+    <section class="board" id="board"></section>
+
+    <section class="actions">
+      <button id="btnNext" class="btn primary">🔁 Ronde Baru</button>
+      <button id="btnResetScore" class="btn">🧹 Reset Skor</button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const tg = window.Telegram?.WebApp || null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+          if (tg.setHeaderColor) tg.setHeaderColor("#0f172a");
+          if (tg.setBackgroundColor) tg.setBackgroundColor("#0f172a");
+        } catch {}
+      }
+
+      const WIN_KEY = "azur_wins_ttt";
+      const LINES = [
+        [0,1,2], [3,4,5], [6,7,8],
+        [0,3,6], [1,4,7], [2,5,8],
+        [0,4,8], [2,4,6],
+      ];
+
+      let soundOn = true, audioCtx = null;
+      function sfx(freq, dur = 0.07) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.13, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(now); o.stop(now + dur);
+        } catch {}
+      }
+      function haptic(k = "light") { try { tg?.HapticFeedback?.impactOccurred(k); } catch {} }
+
+      let mode = "medium"; // easy | medium | hard | 2p
+      let cells = new Array(9).fill("");
+      let turn = "X";
+      let over = false;
+      let winLine = [];
+      let scores = { X: 0, D: 0, O: 0 };
+      let busy = false;
+
+      const boardEl = document.getElementById("board");
+      const bannerEl = document.getElementById("statusBanner");
+
+      function checkWinner(b) {
+        for (const line of LINES) {
+          const [a, c, d] = line;
+          if (b[a] && b[a] === b[c] && b[a] === b[d]) return { winner: b[a], line };
+        }
+        if (b.every(Boolean)) return { winner: "D", line: [] };
+        return null;
+      }
+
+      function minimax(b, isMax, depth) {
+        const res = checkWinner(b);
+        if (res) {
+          if (res.winner === "O") return 10 - depth;
+          if (res.winner === "X") return depth - 10;
+          return 0;
+        }
+        if (isMax) {
+          let best = -99;
+          for (let i = 0; i < 9; i++) {
+            if (!b[i]) {
+              b[i] = "O";
+              best = Math.max(best, minimax(b, false, depth + 1));
+              b[i] = "";
+            }
+          }
+          return best;
+        } else {
+          let best = 99;
+          for (let i = 0; i < 9; i++) {
+            if (!b[i]) {
+              b[i] = "X";
+              best = Math.min(best, minimax(b, true, depth + 1));
+              b[i] = "";
+            }
+          }
+          return best;
+        }
+      }
+
+      function pickBotCell() {
+        const empty = [];
+        for (let i = 0; i < 9; i++) if (!cells[i]) empty.push(i);
+        if (!empty.length) return -1;
+
+        if (mode === "easy") {
+          return empty[Math.floor(Math.random() * empty.length)];
+        }
+        if (mode === "medium" && Math.random() < 0.35) {
+          return empty[Math.floor(Math.random() * empty.length)];
+        }
+
+        // Minimax sempurna (Pro & sebagian Medium)
+        let bestScore = -99;
+        let bestMoves = [];
+        const b = cells.slice();
+        for (const i of empty) {
+          b[i] = "O";
+          const sc = minimax(b, false, 0);
+          b[i] = "";
+          if (sc > bestScore) { bestScore = sc; bestMoves = [i]; }
+          else if (sc === bestScore) bestMoves.push(i);
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function startRound() {
+        cells = new Array(9).fill("");
+        turn = "X";
+        over = false;
+        winLine = [];
+        busy = false;
+        render();
+      }
+
+      function playAt(idx) {
+        if (over || busy || cells[idx]) return;
+        cells[idx] = turn;
+        sfx(turn === "X" ? 360 : 270, 0.06);
+        haptic("light");
+
+        const res = checkWinner(cells);
+        if (res) {
+          finish(res);
+          return;
+        }
+
+        turn = turn === "X" ? "O" : "X";
+        render();
+
+        if (mode !== "2p" && turn === "O") {
+          busy = true;
+          bannerEl.textContent = "🤖 Bot sedang memilih...";
+          setTimeout(() => {
+            busy = false;
+            if (over) return;
+            const botIdx = pickBotCell();
+            if (botIdx >= 0) playAt(botIdx);
+          }, 260);
+        }
+      }
+
+      function finish(res) {
+        over = true;
+        winLine = res.line;
+        scores[res.winner]++;
+        if (res.winner === "X" && mode !== "2p") {
+          try {
+            const w = Number(localStorage.getItem(WIN_KEY) || "0");
+            localStorage.setItem(WIN_KEY, String(w + 1));
+          } catch {}
+        }
+        sfx(res.winner === "D" ? 240 : 560, 0.16);
+        haptic(res.winner === "X" ? "medium" : "light");
+        render(res.winner);
+      }
+
+      function render(winner = null) {
+        document.getElementById("lblX").textContent = mode === "2p" ? "Pemain X" : "Kamu (X)";
+        document.getElementById("lblO").textContent = mode === "2p" ? "Pemain O" : "Bot (O)";
+        document.getElementById("scX").textContent = String(scores.X);
+        document.getElementById("scD").textContent = String(scores.D);
+        document.getElementById("scO").textContent = String(scores.O);
+
+        if (winner === "D") bannerEl.textContent = "🤝 Seri! Coba lagi ronde berikutnya.";
+        else if (winner === "X") bannerEl.textContent = mode === "2p" ? "🏆 Pemain X Menang!" : "🏆 Kamu Menang!";
+        else if (winner === "O") bannerEl.textContent = mode === "2p" ? "🏆 Pemain O Menang!" : "🤖 Bot Menang!";
+        else bannerEl.textContent = mode === "2p"
+          ? `👉 Giliran Pemain ${turn}`
+          : turn === "X" ? "👉 Giliran kamu (X)" : "🤖 Giliran Bot (O)";
+
+        boardEl.innerHTML = "";
+        for (let i = 0; i < 9; i++) {
+          const btn = document.createElement("button");
+          btn.className = "cell";
+          if (cells[i] === "X") btn.classList.add("x");
+          if (cells[i] === "O") btn.classList.add("o");
+          if (winLine.includes(i)) btn.classList.add("win");
+          btn.textContent = cells[i];
+          btn.addEventListener("click", () => playAt(i));
+          boardEl.appendChild(btn);
+        }
+      }
+
+      document.querySelectorAll("#modeRow .mode-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          mode = b.dataset.mode;
+          document.querySelectorAll("#modeRow .mode-btn").forEach((x) => x.classList.toggle("active", x === b));
+          scores = { X: 0, D: 0, O: 0 };
+          haptic("light");
+          startRound();
+        });
+      });
+
+      document.getElementById("btnNext").addEventListener("click", startRound);
+      document.getElementById("btnResetScore").addEventListener("click", () => {
+        scores = { X: 0, D: 0, O: 0 };
+        startRound();
+      });
+      document.getElementById("btnSound").addEventListener("click", () => {
+        soundOn = !soundOn;
+        document.getElementById("btnSound").textContent = soundOn ? "🔊" : "🔇";
+      });
+
+      startRound();
+    })();
+  </script>
+</body>
+</html>
